@@ -89,8 +89,9 @@ kind create cluster --name grr-client-test --config kind.yaml
 ```
 
 Choose an address that is reachable both from the target client and, when
-certificate discovery is used, from the cluster. Install the chart with that
-address:
+certificate discovery is used, from the cluster. For disposable KIND testing
+without webauth configured, pass `grr.admin.apiDefaultRouter=ApiCallRouterWithoutChecks`
+so installer downloads do not return 403:
 
 ```console
 export FLEETSPEAK_ADDRESS=<externally-reachable-address>
@@ -99,6 +100,7 @@ helm upgrade --install grr \
   "$REPO/charts/osdfir-infrastructure/charts/grr" \
   --set clientBuilder.address="$FLEETSPEAK_ADDRESS" \
   --set-string clientBuilder.port=30443 \
+  --set grr.admin.apiDefaultRouter=ApiCallRouterWithoutChecks \
   --wait
 ```
 
