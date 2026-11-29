@@ -89,9 +89,8 @@ kind create cluster --name grr-client-test --config kind.yaml
 ```
 
 Choose an address that is reachable both from the target client and, when
-certificate discovery is used, from the cluster. For disposable KIND testing
-without webauth configured, pass `grr.admin.apiDefaultRouter=ApiCallRouterWithoutChecks`
-so installer downloads do not return 403:
+certificate discovery is used, from the cluster. Install the chart with that
+address:
 
 ```console
 export FLEETSPEAK_ADDRESS=<externally-reachable-address>
