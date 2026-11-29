@@ -99,6 +99,7 @@ helm upgrade --install grr \
   "$REPO/charts/osdfir-infrastructure/charts/grr" \
   --set clientBuilder.address="$FLEETSPEAK_ADDRESS" \
   --set-string clientBuilder.port=30443 \
+  --set grr.admin.apiDefaultRouter=ApiCallRouterWithoutChecks \
   --wait
 ```
 
