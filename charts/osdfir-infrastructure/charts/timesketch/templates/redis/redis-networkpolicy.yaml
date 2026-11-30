@@ -15,6 +15,7 @@ spec:
   podSelector:
     matchLabels:
       app.kubernetes.io/component: redis
+      {{- include "timesketch.selectorLabels" . | nindent 6 }}
   policyTypes:
   - Ingress
   - Egress
