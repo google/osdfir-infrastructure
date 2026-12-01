@@ -1,0 +1,39 @@
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ .Release.Name }}-grr-fleetspeak-admin-networkpolicy
+  {{- if .Values.grr.namespace }}
+  namespace: {{ .Values.grr.namespace }}
+  {{- end }}
+  labels:
+    app: fleetspeak-admin
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: fleetspeak-admin
+  policyTypes:
+  - Ingress
+  ingress:
+  # The Fleetspeak Admin gRPC endpoint has no built-in authentication (see
+  # fleetspeak-admin-components-secret.yaml). Restrict ingress on the admin
+  # and health-check ports to the GRR server components that legitimately
+  # dial it via Server.fleetspeak_server and init-fleetspeak-health-check.
+  - from:
+    - podSelector:
+        matchLabels:
+          app.kubernetes.io/name: grr-admin
+    - podSelector:
+        matchLabels:
+          app.kubernetes.io/name: grr-worker
+    - podSelector:
+        matchLabels:
+          app.kubernetes.io/name: grr-frontend
+    ports:
+    - port: {{ .Values.fleetspeak.admin.listenPort }}
+      protocol: TCP
+    - port: {{ .Values.fleetspeak.admin.healthCheckPort }}
+      protocol: TCP
+  # Keep Prometheus metrics scraping reachable (e.g. GKE Managed Prometheus).
+  - ports:
+    - port: {{ .Values.prometheus.metricsPort }}
+      protocol: TCP
