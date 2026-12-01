@@ -12,6 +12,18 @@ cd osdfir-infrastructure
 export REPO=$(pwd)
 ```
 
+> [!WARNING]
+> The instructions in this guide focus on fresh installations.
+> If you arrived here with an existing installation that you seek to upgrade you need to be aware of the following two breaking changes:
+> 1. Fleetspeak v0.1.19 introduced a new [`destination_service_name`](https://github.com/google/fleetspeak/compare/v0.1.18...v0.1.19?diff=split&w#diff-87cc45ad5b46064c72939b46f4f4b9ade2916a918bef02b37d181e9eb560c853) column in the `broadcast` table.
+>    - Before updating apply the following command in your Fleetspeak MySQL datastore:
+>    - `ALTER TABLE broadcasts ADD COLUMN IF NOT EXISTS destination_service_name VARCHAR(128) AFTER source_service_name;`
+> 2. The [Fleetspeak Admin Service](.templates/fleetspeak/fleetspeak-admin-service.yaml) was altered to the [Headless Service](https://kubernetes.io/docs/concepts/services-networking/service/#headless-services) to improve the gRPC connectivity.
+>    - Before updatating replace the existing service following these 3 steps (adjust the service name to your settings):
+>      - Get the existing service: `kubectl get svc grr-grr-fleetspeak-admin -o yaml > grr-grr-fleetspeak-admin.yaml`
+>      - Edit the `grr-grr-fleetspeak-admin.yaml` service manifest by adding `clusterIP: None` as the first entry under `spec:`
+>      - Replace the service: `kubectl replace --force -f grr-grr-fleetspeak-admin.yaml`
+
 ## 1. Quick Start
 
 A convenient way to get started is to run GRR on a `minikube` cluster.
