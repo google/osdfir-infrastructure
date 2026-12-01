@@ -33,49 +33,17 @@ export NODE_IP=$(minikube ip)
 # Install the GRR chart
 helm install grr \
   "$REPO/charts/osdfir-infrastructure/charts/grr" \
+  --set grr.admin.apiDefaultRouter=ApiCallRouterWithoutChecks \
   --set clientBuilder.address="$NODE_IP" \
   --set-string clientBuilder.port=30443 \
-  --set grr.fleetspeak.frontend.expose="node" \
-  --set grr.fleetspeak.frontend.address="$NODE_IP"
+  --set fleetspeak.frontend.expose="node" \
+  --set fleetspeak.frontend.address="$NODE_IP"
 
 # Wait for all pods to be in the 'running' state then port forward the GRR Admin UI.
 kubectl port-forward service/grr-grr-admin 8000:8000
 ```
 
 You can now point your browser to [http://localhost:8000](http://localhost:8000) to access the GRR Admin UI.
-
-
-Alternatively, instead of having to run an external GRR client you can run a GRR client as a Kubernetes Daemonset in the GRR cluster.
-
-Note that while this is convenient for demos it is not otherwise recommended.
-
-```console
-minikube start --insecure-registry="192.168.49.0/24" --addons=registry
-export REPO=$(pwd)
-export NODE_IP=$(minikube ip)
-export CLIENT_IMAGE=grr-client:v0.1
-
-# Install the GRR chart
-helm install grr \
-  "$REPO/charts/osdfir-infrastructure/charts/grr" \
-  --set clientBuilder.address="$NODE_IP" \
-  --set-string clientBuilder.port=30443 \
-  --set grr.fleetspeak.frontend.expose="node"
-  --set grr.fleetspeak.frontend.address="$NODE_IP"  \
-  --set grr.daemon.image="localhost:5000/$CLIENT_IMAGE" \
-  --set grr.clientBuilder.kanikoInsecure=true \
-  --set clientBuilder.imageOnRegistry="$NODE_IP:5000/$CLIENT_IMAGE"
-
-# Wait for all pods to be in the 'running' state
-# Label the minikube node with 'grrclient=installed' to get the GRR client installed in a daemonset. 
-kubectl get nodes
-kubectl label nodes --overwrite minikube  grrclient=installed
-
-# Port forward the GRR Admin UI
-kubectl port-forward service/grr-grr-admin 8000:8000
-```
-
-You can now point your browser to [http://localhost:8000](http://localhost:8000) to access the GRR Admin UI and run some test Flows.
 
 ## 2. Build clients for an external Fleetspeak address
 
@@ -90,6 +58,7 @@ cluster, set an address and port that the client can reach:
 ```console
 helm upgrade --install grr \
   "$REPO/charts/osdfir-infrastructure/charts/grr" \
+  --set grr.admin.apiDefaultRouter=ApiCallRouterWithoutChecks \
   --set clientBuilder.address=grr.example.com \
   --set-string clientBuilder.port=30443
 ```
@@ -99,7 +68,8 @@ with the subchart name:
 
 ```console
 helm upgrade --install osdfir "$REPO/charts/osdfir-infrastructure" \
-  --set grr.clientBuilder.address=grr.example.com \
+  --set grr.admin.apiDefaultRouter=ApiCallRouterWithoutChecks \
+  --set clientBuilder.address=grr.example.com \
   --set-string grr.clientBuilder.port=30443
 ```
 
@@ -116,6 +86,7 @@ proxy, provide the certificate that clients should trust:
 ```console
 helm upgrade --install grr \
   "$REPO/charts/osdfir-infrastructure/charts/grr" \
+  --set grr.admin.apiDefaultRouter=ApiCallRouterWithoutChecks \
   --set clientBuilder.address=grr.example.com \
   --set-string clientBuilder.port=443 \
   --set-file clientBuilder.trustedCert=./fleetspeak-frontend.crt
@@ -127,6 +98,7 @@ self-signed one, provide both the certificate and private key:
 ```console
 helm upgrade --install grr \
   "$REPO/charts/osdfir-infrastructure/charts/grr" \
+  --set grr.admin.apiDefaultRouter=ApiCallRouterWithoutChecks \
   --set fleetspeak.generateCert=false \
   --set-file fleetspeak.frontend.cert=./fleetspeak-frontend.crt \
   --set-file fleetspeak.frontend.key=./fleetspeak-frontend.key \
@@ -162,6 +134,7 @@ export FLEETSPEAK_ADDRESS=<externally-reachable-address>
 
 helm upgrade --install grr \
   "$REPO/charts/osdfir-infrastructure/charts/grr" \
+  --set grr.admin.apiDefaultRouter=ApiCallRouterWithoutChecks \
   --set clientBuilder.address="$FLEETSPEAK_ADDRESS" \
   --set-string clientBuilder.port=30443 \
   --set grr.admin.apiDefaultRouter=ApiCallRouterWithoutChecks \
@@ -219,17 +192,15 @@ Follow the instructions below to set up GRR with Fleetspeak-on-Spanner on `minik
 minikube start --insecure-registry="192.168.49.0/24" --addons=registry
 export REPO=$(pwd)
 export NODE_IP=$(minikube ip)
-export CLIENT_IMAGE=grr-client:v0.1
 
 helm install grr \
   "$REPO/charts/osdfir-infrastructure/charts/grr" \
+  --set grr.admin.apiDefaultRouter=ApiCallRouterWithoutChecks \
   --set clientBuilder.address="$NODE_IP" \
   --set-string clientBuilder.port=30443 \
-  --set grr.fleetspeak.frontend.expose="node" \
-  --set grr.fleetspeak.frontend.address="$NODE_IP"  \
-  --set grr.daemon.image="localhost:5000/$CLIENT_IMAGE" \
-  --set grr.clientBuilder.kanikoInsecure=true \
-  --set clientBuilder.imageOnRegistry="$NODE_IP:5000/$CLIENT_IMAGE" \
+  --set fleetspeak.frontend.expose="node" \
+  --set fleetspeak.frontend.address="$NODE_IP"  \
+  --set clientBuilder.kanikoInsecure=true \
   --set fleetspeak.spanner.emulateSpanner=true  \
   --set fleetspeak.spanner.useSpanner=true
 
@@ -241,10 +212,6 @@ kubectl get job
 kubectl wait --for=condition=complete job --all --timeout=900s
 # The output should look similar to the below:
 # job.batch/grr-grr-client-builder condition met
-
-# Label the minikube node with 'grrclient=installed' to get the GRR client installed in a daemonset. 
-kubectl get nodes
-kubectl label nodes --overwrite minikube  grrclient=installed
 
 # Port forward the GRR Admin UI
 kubectl port-forward service/grr-grr-admin 8000:8000
