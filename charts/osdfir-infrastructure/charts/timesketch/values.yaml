@@ -282,8 +282,7 @@ securityContext:
 ## This section contains all the main configuration for third party dependencies Timesketch needs to run
 ##
 ## @section Opensearch Configuration Parameters
-## IMPORTANT: The Opensearch Security Plugin / TLS has not yet been configured by default
-## ref on steps required https://opensearch.org/docs/1.1/security-plugin/configuration/index/
+## By default, self-signed TLS certificates and the OpenSearch Security Plugin are enabled via opensearch.selfSigned.
 ##
 opensearch:
   ## Opensearch image configuration
@@ -300,8 +299,14 @@ opensearch:
   replicas: 1
   ## @param opensearch.selfSigned Specify whether to create self signed Opensearch certificates
   ## and enable the Opensearch Security Plugin.
+  ## Setting this to false disables the OpenSearch Security Plugin (DISABLE_SECURITY_PLUGIN=true),
+  ## leaving port 9200 unauthenticated. Only set to false for isolated test clusters.
   ##
-  selfSigned: false
+  selfSigned: true
+  ## @param opensearch.adminDn Optional admin certificate DN for plugins.security.authcz.admin_dn
+  ## (for example "CN=opensearch-apps") to allow running securityadmin.sh for password and security updates.
+  ##
+  adminDn: ""
   ## @param opensearch.enableSnapshots Specify whether to enable Opensearch snapshots.
   ## Enabling will mount the Timesketch shared storage to the Opensearch nodes so that a snapshot can be created.
   ##

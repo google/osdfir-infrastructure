@@ -1,7 +1,7 @@
 dependencies:
 - name: timesketch
   repository: file://charts/timesketch
-  version: 2.5.7
+  version: 2.6.0
 - name: yeti
   repository: file://charts/yeti
   version: 2.9.1
@@ -14,5 +14,5 @@ dependencies:
 - name: hashr
   repository: file://charts/hashr
   version: 2.0.1
-digest: sha256:78dbea17b83b7fc1431dc389e1c73e208a82581c79f76dd16ee9baeddfa5902a
-generated: "2026-12-10T20:01:50.686583865Z"
+digest: sha256:2e9644399d55638eb3e35ebd5e099d2b19b157dde08b1deeb18490f039876434
+generated: "2026-12-11T00:22:54.788486906Z"

@@ -1,0 +1,49 @@
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ .Release.Name }}-opensearch-networkpolicy
+  namespace: {{ .Release.Namespace | quote }}
+  labels:
+    app.kubernetes.io/component: opensearch
+    {{- include "timesketch.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/component: opensearch
+      {{- include "timesketch.selectorLabels" . | nindent 6 }}
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/component: frontend
+              {{- include "timesketch.selectorLabels" . | nindent 14 }}
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/component: frontend-v3
+              {{- include "timesketch.selectorLabels" . | nindent 14 }}
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/component: worker
+              {{- include "timesketch.selectorLabels" . | nindent 14 }}
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/component: opensearch
+              {{- include "timesketch.selectorLabels" . | nindent 14 }}
+        # opensearch-dashboard-deployment.yaml only sets app.kubernetes.io/component
+        # (and Deployment selectors are immutable on existing clusters).
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/component: opensearch-dashboard
+      ports:
+        - port: 9200
+          protocol: TCP
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/component: opensearch
+              {{- include "timesketch.selectorLabels" . | nindent 14 }}
+      ports:
+        - port: 9300
+          protocol: TCP
