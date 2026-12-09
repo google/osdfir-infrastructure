@@ -106,5 +106,5 @@ Hash the inputs that determine a GRR client build.
 */}}
 {{- define "grr.clientBuilderHash" -}}
 {{- $clientBuilder := .Values.clientBuilder | default dict -}}
-{{- printf "%s|%s|%s|%s|%s|%s|%s|%s" (include "grr.fleetspeakCertificateHash" .) (get $clientBuilder "trustedCert" | default "") .Values.grr.version (.Values.grr.daemon.image | default "") .Values.initContainer.image .Values.initContainer.kanikoImage .Chart.Version .Release.Name | sha256sum -}}
+{{- printf "%s|%s|%v|%s|%s|%s|%s|%s|%s|%s|%s" (include "grr.fleetspeakCertificateHash" .) (get $clientBuilder "trustedCert" | default "") (get $clientBuilder "kanikoInsecure" | default false) (get $clientBuilder "imageOnRegistry" | default "") .Values.grr.version (.Values.grr.daemon.image | default "") .Values.initContainer.image .Values.initContainer.ssl .Values.initContainer.kanikoImage .Chart.Version .Release.Name | sha256sum -}}
 {{- end }}
