@@ -12,6 +12,20 @@ cd osdfir-infrastructure
 export REPO=$(pwd)
 ```
 
+> [!WARNING]
+> The instructions in this guide focus on fresh installations.
+> If you are upgrading an existing installation to `grr` 2.5.0+, be aware of two breaking changes:
+>
+> 1. Fleetspeak v0.1.19 introduced a new [`destination_service_name`](https://github.com/google/fleetspeak/compare/v0.1.18...v0.1.19?diff=split&w#diff-87cc45ad5b46064c72939b46f4f4b9ade2916a918bef02b37d181e9eb560c853) column in the `broadcasts` table.
+>
+>    - Before upgrading, apply this statement to your Fleetspeak MySQL datastore:
+>    - `ALTER TABLE broadcasts ADD COLUMN IF NOT EXISTS destination_service_name VARCHAR(128) AFTER source_service_name;`
+>
+> 2. The [Fleetspeak Admin Service](templates/fleetspeak/fleetspeak-admin-service.yaml) is now a [Headless Service](https://kubernetes.io/docs/concepts/services-networking/service/#headless-services) (`clusterIP: None`) to improve gRPC connectivity.
+>
+>    - Before upgrading, delete the existing Service (adjust `<namespace>` and `<release>` to your install), then run `helm upgrade ...` so Helm recreates it as a headless Service:
+>    - `kubectl -n <namespace> delete svc <release>-grr-fleetspeak-admin`
+
 ## Build clients for an external Fleetspeak address
 
 The chart repacks the GRR client templates when it is installed. The resulting
