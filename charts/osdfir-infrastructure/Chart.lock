@@ -10,9 +10,9 @@ dependencies:
   version: 2.5.0
 - name: grr
   repository: file://charts/grr
-  version: 2.4.3
+  version: 2.4.4
 - name: hashr
   repository: file://charts/hashr
   version: 2.0.1
-digest: sha256:c12fe7247d2343917605628ae432b4caef5154e5507714148ba65086ff6eac69
-generated: "2026-12-01T11:44:59.970492208Z"
+digest: sha256:5c583d2257b7627f2309817acb63cb95a2f198a4c8955a835d339b1d9a4d7697
+generated: "2026-12-09T19:20:46.403857727Z"
