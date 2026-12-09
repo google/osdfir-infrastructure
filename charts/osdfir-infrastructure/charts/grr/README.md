@@ -17,7 +17,7 @@ export REPO=$(pwd)
 > If you are upgrading an existing installation to `grr` 2.5.0+, be aware of two breaking changes:
 >
 > 1. Fleetspeak v0.1.19 introduced a new [`destination_service_name`](https://github.com/google/fleetspeak/compare/v0.1.18...v0.1.19?diff=split&w#diff-87cc45ad5b46064c72939b46f4f4b9ade2916a918bef02b37d181e9eb560c853) column in the `broadcasts` table.
->    
+>
 >    - Before upgrading, apply this statement to your Fleetspeak MySQL datastore:
 >    - `ALTER TABLE broadcasts ADD COLUMN IF NOT EXISTS destination_service_name VARCHAR(128) AFTER source_service_name;`
 >
