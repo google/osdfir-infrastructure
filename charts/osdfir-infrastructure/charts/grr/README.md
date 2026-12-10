@@ -45,9 +45,10 @@ export REPO=$(pwd)
 export NODE_IP=$(minikube ip)
 
 # Install the GRR chart
+# Use ApiCallRouterWithoutChecks for testing only; remove otherwise.
 helm install grr \
   "$REPO/charts/osdfir-infrastructure/charts/grr" \
-  --set grr.admin.apiDefaultRouter=ApiCallRouterWithoutChecks \    # use this for testing only, remove otherwise
+  --set grr.admin.apiDefaultRouter=ApiCallRouterWithoutChecks \
   --set clientBuilder.address="$NODE_IP" \
   --set-string clientBuilder.port=30443 \
   --set fleetspeak.frontend.expose="node" \
@@ -142,9 +143,10 @@ address:
 ```console
 export FLEETSPEAK_ADDRESS=<externally-reachable-address>
 
+# Use ApiCallRouterWithoutChecks for testing only; remove otherwise.
 helm upgrade --install grr \
   "$REPO/charts/osdfir-infrastructure/charts/grr" \
-  --set grr.admin.apiDefaultRouter=ApiCallRouterWithoutChecks \    # use this for testing only, remove otherwise
+  --set grr.admin.apiDefaultRouter=ApiCallRouterWithoutChecks \
   --set clientBuilder.address="$FLEETSPEAK_ADDRESS" \
   --set-string clientBuilder.port=30443 \
   --wait
@@ -202,9 +204,10 @@ minikube start --insecure-registry="192.168.49.0/24" --addons=registry
 export REPO=$(pwd)
 export NODE_IP=$(minikube ip)
 
+# Use ApiCallRouterWithoutChecks for testing only; remove otherwise.
 helm install grr \
   "$REPO/charts/osdfir-infrastructure/charts/grr" \
-  --set grr.admin.apiDefaultRouter=ApiCallRouterWithoutChecks \ # use this for testing only, remove otherwise
+  --set grr.admin.apiDefaultRouter=ApiCallRouterWithoutChecks \
   --set clientBuilder.address="$NODE_IP" \
   --set-string clientBuilder.port=30443 \
   --set fleetspeak.frontend.expose="node" \
