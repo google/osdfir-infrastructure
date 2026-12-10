@@ -9,12 +9,23 @@ spec:
   egress:
   - {}
   ingress:
-  - ports:
+  # Redis has no authentication (Yeti does not support a Redis password yet),
+  # so only the Yeti components that use it as the Celery broker may connect.
+  - from:
+    - podSelector:
+        matchLabels:
+          {{- include "yeti.selectorLabels" . | nindent 10 }}
+        matchExpressions:
+        - key: app.kubernetes.io/component
+          operator: In
+          values: ["api", "tasks", "events", "beats", "agents", "bloomcheck", "flower"]
+    ports:
     - port: 6379
       protocol: TCP
   podSelector:
     matchLabels:
       app.kubernetes.io/component: redis
+      {{- include "yeti.selectorLabels" . | nindent 6 }}
   policyTypes:
   - Ingress
   - Egress
