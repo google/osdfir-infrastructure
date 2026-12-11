@@ -58,7 +58,7 @@ data:
     sed -i 's#^OPENSEARCH_HOSTS =.*#OPENSEARCH_HOSTS = {{ (include "timesketch.opensearch.host" .) }}#' timesketch.conf
     {{- if .Values.opensearch.selfSigned }}
     sed -i 's#^OPENSEARCH_USER =.*#OPENSEARCH_USER = "admin"#' timesketch.conf
-    sed -i 's#^OPENSEARCH_PASSWORD =.*#OPENSEARCH_PASSWORD = "admin"#' timesketch.conf
+    python3 -c 'import os, re; p = "timesketch.conf"; t = open(p).read(); v = repr(os.environ.get("OPENSEARCH_PASSWORD", "")); open(p, "w").write(re.sub(r"^OPENSEARCH_PASSWORD =.*", lambda _: f"OPENSEARCH_PASSWORD = {v}", t, flags=re.M))'
     sed -i 's#^OPENSEARCH_SSL =.*#OPENSEARCH_SSL = "True"#' timesketch.conf
     sed -i 's#^OPENSEARCH_CA_CERTS =.*#OPENSEARCH_CA_CERTS = "/etc/opensearch-tls/ca.crt"#' timesketch.conf
     {{- end }}

@@ -23,8 +23,9 @@ spec:
       annotations:
         cluster-autoscaler.kubernetes.io/safe-to-evict: "false"
     spec:
-      {{- if .Values.opensearch.sysctlInit.enableInitContainer }}
+      {{- if or .Values.opensearch.sysctlInit.enableInitContainer .Values.opensearch.selfSigned }}
       initContainers:
+      {{- if .Values.opensearch.sysctlInit.enableInitContainer }}
       - name: sysctl-init
         image: {{ .Values.opensearch.sysctlInit.image | quote }}
         imagePullPolicy: "IfNotPresent"
@@ -32,6 +33,76 @@ spec:
         securityContext:
           runAsUser: 0
           privileged: true
+      {{- end }}
+      {{- if .Values.opensearch.selfSigned }}
+      - name: init-opensearch-security
+        image: "{{ .Values.opensearch.image.repository }}:{{ .Values.opensearch.image.tag }}"
+        imagePullPolicy: IfNotPresent
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+          privileged: false
+          readOnlyRootFilesystem: false
+          runAsGroup: 1000
+          runAsNonRoot: true
+          runAsUser: 1000
+          seLinuxOptions: {}
+          seccompProfile:
+            type: RuntimeDefault
+        env:
+          - name: JAVA_OPTS
+            value: "-Xmx128m"
+          - name: OPENSEARCH_INITIAL_ADMIN_PASSWORD
+            valueFrom:
+              secretKeyRef:
+                name: {{ .Release.Name }}-timesketch-secret
+                key: opensearch-user
+          - name: OPENSEARCH_DASHBOARDS_PASSWORD
+            valueFrom:
+              secretKeyRef:
+                name: {{ .Release.Name }}-timesketch-secret
+                key: opensearch-dashboards-user
+                optional: true
+        command:
+          - /bin/bash
+          - -ec
+          - |
+            cp -r /usr/share/opensearch/config/opensearch-security/* /tmp/opensearch-security/
+            ADMIN_HASH=$(/usr/share/opensearch/plugins/opensearch-security/tools/hash.sh -env OPENSEARCH_INITIAL_ADMIN_PASSWORD | tail -n 1)
+            cat <<EOF > /tmp/opensearch-security/internal_users.yml
+            ---
+            _meta:
+              type: "internalusers"
+              config_version: 2
+
+            admin:
+              hash: "${ADMIN_HASH}"
+              reserved: true
+              backend_roles:
+              - "admin"
+              description: "Admin user"
+            EOF
+            if [ -n "${OPENSEARCH_DASHBOARDS_PASSWORD:-}" ]; then
+              DASH_HASH=$(/usr/share/opensearch/plugins/opensearch-security/tools/hash.sh -env OPENSEARCH_DASHBOARDS_PASSWORD | tail -n 1)
+              cat <<EOF >> /tmp/opensearch-security/internal_users.yml
+
+            kibanaserver:
+              hash: "${DASH_HASH}"
+              reserved: true
+              description: "OpenSearch Dashboards user"
+            EOF
+            fi
+            chmod 0600 /tmp/opensearch-security/internal_users.yml
+        resources:
+          requests:
+            cpu: 100m
+            memory: 256Mi
+        volumeMounts:
+          - mountPath: /tmp/opensearch-security
+            name: opensearch-security-config
+      {{- end }}
       {{- end }}
       securityContext:
         fsGroup: 1000
@@ -83,7 +154,10 @@ spec:
             {{- end }}
             {{- if .Values.opensearch.selfSigned }}
             - name: OPENSEARCH_INITIAL_ADMIN_PASSWORD
-              value: "admin"
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Release.Name }}-timesketch-secret
+                  key: opensearch-user
             - name: plugins.security.ssl.transport.pemcert_filepath
               value: "certs/tls.crt"
             - name: plugins.security.ssl.transport.pemkey_filepath
@@ -104,6 +178,10 @@ spec:
               value: "true"
             - name: plugins.security.nodes_dn
               value: "CN=opensearch-apps"
+            {{- if .Values.opensearch.adminDn }}
+            - name: plugins.security.authcz.admin_dn
+              value: {{ .Values.opensearch.adminDn | quote }}
+            {{- end }}
             {{- else }}
             - name: DISABLE_SECURITY_PLUGIN
               value: "true"
@@ -114,6 +192,8 @@ spec:
             {{- if .Values.opensearch.selfSigned }}
             - mountPath: /usr/share/opensearch/config/certs
               name: tls
+            - mountPath: /usr/share/opensearch/config/opensearch-security
+              name: opensearch-security-config
             {{- end }}
             {{- if .Values.opensearch.enableSnapshots }}
             - mountPath: /mnt/timesketchvolume/opensearch-snapshots
@@ -152,6 +232,8 @@ spec:
           secret:
             secretName: {{ .Release.Name }}-opensearch-tls
             defaultMode: 0600
+        - name: opensearch-security-config
+          emptyDir: {}
         {{- end }}
         {{- if .Values.opensearch.enableSnapshots }}
         - name: timesketchvolume

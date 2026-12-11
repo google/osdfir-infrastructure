@@ -1,0 +1,25 @@
+{{- if and .Values.opensearch.dashboard.enabled .Values.opensearch.selfSigned }}
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ .Release.Name }}-opensearch-dashboard-networkpolicy
+  namespace: {{ .Release.Namespace | quote }}
+  labels:
+    app.kubernetes.io/component: opensearch-dashboard
+    {{- include "timesketch.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/component: opensearch-dashboard
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/component: nginx
+              {{- include "timesketch.selectorLabels" . | nindent 14 }}
+      ports:
+        - port: 5601
+          protocol: TCP
+{{- end }}
