@@ -125,7 +125,9 @@ includes this helper renders the same value.
 Return the GRR MySQL user password (generated if unset).
 */}}
 {{- define "grr.mysqlDb.userPassword" -}}
-{{- if not .Values.grr.mysqlDb.userPassword -}}
+{{- if not .Values.global.selfManagedMysql -}}
+{{- $_ := set .Values.grr.mysqlDb "userPassword" "__GRR_DB_PASSWORD__" -}}
+{{- else if not .Values.grr.mysqlDb.userPassword -}}
 {{- $_ := set .Values.grr.mysqlDb "userPassword" (randAlphaNum 24) -}}
 {{- end -}}
 {{- .Values.grr.mysqlDb.userPassword -}}
@@ -135,7 +137,9 @@ Return the GRR MySQL user password (generated if unset).
 Return the Fleetspeak MySQL user password (generated if unset).
 */}}
 {{- define "fleetspeak.mysqlDb.userPassword" -}}
-{{- if not .Values.fleetspeak.mysqlDb.userPassword -}}
+{{- if not .Values.global.selfManagedMysql -}}
+{{- $_ := set .Values.fleetspeak.mysqlDb "userPassword" "__FLEETSPEAK_DB_PASSWORD__" -}}
+{{- else if not .Values.fleetspeak.mysqlDb.userPassword -}}
 {{- $_ := set .Values.fleetspeak.mysqlDb "userPassword" (randAlphaNum 24) -}}
 {{- end -}}
 {{- .Values.fleetspeak.mysqlDb.userPassword -}}

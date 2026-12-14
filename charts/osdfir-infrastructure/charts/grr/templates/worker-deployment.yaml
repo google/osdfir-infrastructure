@@ -18,7 +18,7 @@ spec:
         app.kubernetes.io/name: grr-worker
         prometheus: grr-worker
     spec:
-      serviceAccountName: {{ .Release.Name }}-grr-sa
+      serviceAccountName: {{ .Release.Name }}-sa
       affinity:
         nodeAffinity:
           preferredDuringSchedulingIgnoredDuringExecution:
@@ -30,6 +30,34 @@ spec:
                 values:
                 - grr
       initContainers:
+      {{- if not .Values.global.selfManagedMysql }}
+      - name: render-db-config
+        image: busybox:1.36
+        securityContext:
+          runAsNonRoot: true
+          runAsUser: 65534
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+        command:
+          - /bin/sh
+          - -c
+          - |
+            set -eu
+            # Strip any trailing newline from Secret Manager payload
+            PASS=$(tr -d '\r\n' < /mnt/secrets/grr-password)
+            sed "s|__GRR_DB_PASSWORD__|${PASS}|g" \
+              /templates/server.local.yaml > /rendered/server.local.yaml
+            chmod 0400 /rendered/server.local.yaml
+        volumeMounts:
+          - name: gcp-secrets
+            mountPath: /mnt/secrets
+            readOnly: true
+          - name: grr-worker-config
+            mountPath: /templates
+            readOnly: true
+          - name: rendered-config
+            mountPath: /rendered
+      {{- end }}
       - name: init-fleetspeak-health-check
         image: {{ .Values.initContainer.image }}
         command: ["/bin/sh", "-c"]
@@ -73,13 +101,31 @@ spec:
           name: metrics
         args: ["-component", "worker", "-config", "/usr/src/grr/grr/core/install_data/etc/server.local.yaml", "--logtostderr"]
         volumeMounts:
+        {{- if not .Values.global.selfManagedMysql }}
+        - name: rendered-config
+          mountPath: /usr/src/grr/grr/core/install_data/etc/server.local.yaml
+          subPath: server.local.yaml
+          readOnly: true
+        {{- else }}
         - name: grr-worker-config
           mountPath: /usr/src/grr/grr/core/install_data/etc/server.local.yaml
           subPath: server.local.yaml
+        {{- end }}
         - name: grr-exe-sign-keys-volume
           readOnly: true
           mountPath: "/grr/exe/sign/keys"
       volumes:
+      {{- if not .Values.global.selfManagedMysql }}
+      - name: gcp-secrets
+        csi:
+          driver: secrets-store-gke.csi.k8s.io
+          readOnly: true
+          volumeAttributes:
+            secretProviderClass: osdfir-db-secrets
+      - name: rendered-config
+        emptyDir:
+          medium: Memory
+      {{- end }}
       - name: grr-worker-config
         secret:
           secretName: {{ .Release.Name }}-grr-server-local

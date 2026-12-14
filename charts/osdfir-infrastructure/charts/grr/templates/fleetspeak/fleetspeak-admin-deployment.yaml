@@ -18,7 +18,7 @@ spec:
         app.kubernetes.io/name: fleetspeak-admin
         prometheus: fleetspeak-admin
     spec:
-      serviceAccountName: {{ .Release.Name }}-grr-sa
+      serviceAccountName: {{ .Release.Name }}-sa
       affinity:
         nodeAffinity:
           preferredDuringSchedulingIgnoredDuringExecution:
@@ -65,7 +65,16 @@ spec:
           set -e
           cp /stage/fleetspeak-server/server.*.config /etc/fleetspeak-server/
           cat /stage/fleetspeak-database.config >> /etc/fleetspeak-server/server.components.config
+          {{- if not .Values.global.selfManagedMysql }}
+          PASS=$(tr -d '\r\n' < /mnt/secrets/fleetspeak-password)
+          sed -i "s|__FLEETSPEAK_DB_PASSWORD__|${PASS}|g" /etc/fleetspeak-server/server.components.config
+          {{- end }}
         volumeMounts:
+        {{- if not .Values.global.selfManagedMysql }}
+        - name: gcp-secrets
+          mountPath: /mnt/secrets
+          readOnly: true
+        {{- end }}
         - name: fleetspeak-config-volume
           mountPath: /etc/fleetspeak-server
         - name: fleetspeak-database-components
@@ -106,6 +115,14 @@ spec:
         - name: fleetspeak-config-volume
           mountPath: /etc/fleetspeak-server
       volumes:
+      {{- if not .Values.global.selfManagedMysql }}
+      - name: gcp-secrets
+        csi:
+          driver: secrets-store-gke.csi.k8s.io
+          readOnly: true
+          volumeAttributes:
+            secretProviderClass: osdfir-db-secrets
+      {{- end }}
       - name: fleetspeak-config-volume
         emptyDir:
           sizeLimit: 5Mi

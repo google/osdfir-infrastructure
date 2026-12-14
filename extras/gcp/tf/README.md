@@ -69,7 +69,7 @@ We are good to go now!
 ### 2.1. Setup the Platform Infrasturcture
 
 ```console
-cd cloud
+cd extras/gcp/tf
 terraform init
 terraform plan -var "project_id=$PROJECT_ID"
 terraform apply -var "project_id=$PROJECT_ID"
@@ -79,7 +79,7 @@ terraform apply -var "project_id=$PROJECT_ID"
 
 ```console
 ARTIFACT_REGISTRY=$(terraform output -json | jq -r .artifact_registry_id.value)
-FLEETSPEAK_FRONTEND=$(terraform output -json | jq -r .fleetspeak_frontend.value)
+FLEETSPEAK_FRONTEND=$(terraform output -json | jq -r .fleetspeak_frontend_address.value)
 GKE_CLUSTER_LOCATION=$(terraform output -json | jq -r .gke_cluster_location.value)
 GKE_CLUSTER_NAME=$(terraform output -json | jq -r .gke_cluster_name.value)
 GRR_BLOBSTORE_BUCKET=$(terraform output -json | jq -r .grr_blobstore_bucket.value)
@@ -89,7 +89,6 @@ PUBSUB_TOPIC=$(terraform output -json | jq -r .grr_fleetspeak_service_topic.valu
 PUBSUB_SUBSCRIPTION=$(terraform output -json | jq -r .grr_fleetspeak_service_subscription.value)
 REGION=$(terraform output -json | jq -r .region.value)
 ZONE=$(terraform output -json | jq -r .zone.value)
-```
 
 cd $REPO
 ```

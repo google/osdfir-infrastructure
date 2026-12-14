@@ -6,6 +6,9 @@ apiVersion: batch/v1
 kind: Job
 metadata:
   name: {{ printf "%s-grr-client-builder-%s" (.Release.Name | trunc 35 | trimSuffix "-") (trunc 8 $builderHash) }}
+  {{- if .Values.grr.namespace }}
+  namespace: {{ .Values.grr.namespace }}
+  {{- end }}
   labels:
     app.kubernetes.io/name: grr
     app.kubernetes.io/component: client-builder
@@ -14,7 +17,7 @@ metadata:
 spec:
   template:
     spec:
-      serviceAccountName: {{ .Release.Name }}-grr-sa
+      serviceAccountName: {{ .Release.Name }}-sa
       initContainers:
         - name: init-fleetspeak-health-check
           image: {{ .Values.initContainer.image }}
@@ -51,7 +54,16 @@ spec:
             {{ end }}
             cp -LR /builder-context/. /kaniko-build/
             cp /grr/grr.server.yaml /kaniko-build/config/
+            {{- if not .Values.global.selfManagedMysql }}
+            PASS=$(tr -d '\r\n' < /mnt/secrets/grr-password)
+            sed -i "s|__GRR_DB_PASSWORD__|${PASS}|g" /kaniko-build/config/grr.server.yaml
+            {{- end }}
           volumeMounts:
+          {{- if not .Values.global.selfManagedMysql }}
+          - name: gcp-secrets
+            mountPath: /mnt/secrets
+            readOnly: true
+          {{- end }}
           - name: grr-exe-sign-keys-volume
             mountPath: /grr/exe/sign/keys
           - name: grr-exe-sign-keys-secret
@@ -95,6 +107,14 @@ spec:
               ephemeral-storage: 5Gi
       restartPolicy: Never
       volumes:
+        {{- if not .Values.global.selfManagedMysql }}
+        - name: gcp-secrets
+          csi:
+            driver: secrets-store-gke.csi.k8s.io
+            readOnly: true
+            volumeAttributes:
+              secretProviderClass: osdfir-db-secrets
+        {{- end }}
         - name: kaniko-volume
           emptyDir:
             sizeLimit: 25Mi

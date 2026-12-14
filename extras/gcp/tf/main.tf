@@ -207,6 +207,34 @@ resource "google_compute_address" "fleetspeak_frontend_internal" {
 }
 
 ##########################################################################
+# Set up the Cloud NAT
+##########################################################################
+resource "google_compute_router" "router" {
+  project = var.project_id
+  name    = "my-router"
+  region  = google_compute_subnetwork.subnet.region
+  network = google_compute_network.vpc.id
+
+  bgp {
+    asn = 64514
+  }
+}
+
+resource "google_compute_router_nat" "nat" {
+  project                            = var.project_id
+  name                               = "my-router-nat"
+  router                             = google_compute_router.router.name
+  region                             = google_compute_router.router.region
+  nat_ip_allocate_option             = "AUTO_ONLY"
+  source_subnetwork_ip_ranges_to_nat = "ALL_SUBNETWORKS_ALL_IP_RANGES"
+
+  log_config {
+    enable = true
+    filter = "ERRORS_ONLY"
+  }
+}
+
+##########################################################################
 # Set up the Artifact Registry 
 ##########################################################################
 resource "google_artifact_registry_repository" "artifact_registry" {
