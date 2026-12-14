@@ -12,7 +12,7 @@ In the future other OSDFIR deployments might also be provisioned in such a fashi
 We recommend that you create a new Google Cloud Project to run this demo.
 Like this you can get the following benefits:
 
-- enjoy a controled setup that provides the best chances for a successful demo, and
+- enjoy a controlled setup that provides the best chances for a successful demo, and
 - discard all resources at the end to avoid any further charges.
 
 Your Google Cloud Project will need to have billing enabled.
@@ -37,6 +37,7 @@ gcloud services enable artifactregistry.googleapis.com \
                        monitoring.googleapis.com \
                        networksecurity.googleapis.com \
                        pubsub.googleapis.com \
+                       secretmanager.googleapis.com \
                        servicenetworking.googleapis.com \
                        serviceusage.googleapis.com \
                        sqladmin.googleapis.com \
@@ -82,43 +83,20 @@ FLEETSPEAK_FRONTEND=$(terraform output -json | jq -r .fleetspeak_frontend.value)
 GKE_CLUSTER_LOCATION=$(terraform output -json | jq -r .gke_cluster_location.value)
 GKE_CLUSTER_NAME=$(terraform output -json | jq -r .gke_cluster_name.value)
 GRR_BLOBSTORE_BUCKET=$(terraform output -json | jq -r .grr_blobstore_bucket.value)
-LOADBALANCER_CERT=$(terraform output -json | jq .fleetspeak_cert_loadbalancer.value | sed 's/\\n/\\\\n/g')
 MYSQL_DB_ADDRESS=$(terraform output -json | jq -r .mysqldb_ip_address.value)
-PROJECT=$(terraform output -json | jq -r .project_id.value)
+PROJECT_ID=$(terraform output -json | jq -r .project_id.value)
 PUBSUB_TOPIC=$(terraform output -json | jq -r .grr_fleetspeak_service_topic.value)
 PUBSUB_SUBSCRIPTION=$(terraform output -json | jq -r .grr_fleetspeak_service_subscription.value)
 REGION=$(terraform output -json | jq -r .region.value)
 ZONE=$(terraform output -json | jq -r .zone.value)
-
-GRR_CLIENT_IMAGE=${REGION}-docker.pkg.dev/${PROJECT}/${ARTIFACT_REGISTRY}/grr-client
 ```
-
-The following step is often required to store the loadbalancer certificate in the environment variable used in the next steps.
-This is due to the fact that it takes some time to provision the certificate and terraform might not have picked up the certificate before finishing execution in the run above.
-
-To make sure we have the certificate available we re-run terraform apply once more (see below instructions).
-This step will not provision any new infrastructure but only pick up the loadbalancer certificate.
-
-```console
-# Check the whether we already have the loadbalancer certificate stored in our environment variable.
-echo $LOADBALANCER_CERT
-# Most likely you'll get the empty value as below
-# ""
-
-# Run terraform again to pick up the loadbalancer certificate
-terraform apply -auto-approve -var "project_id=$PROJECT_ID"
-LOADBALANCER_CERT=$(terraform output -json | jq .fleetspeak_cert_loadbalancer.value | sed 's/\\n/\\\\n/g')
-
-# Check the value of the loadbalancer certificate.
-# It should now show a certificate.
-echo $LOADBALANCER_CERT
 
 cd $REPO
 ```
 
 ## 3. Deploy the GRR application on GKE
 
-You can now return to the instructions on how to [install GRR on GKE](../charts/grr/README.md#22-installing-grr-on-gke).
+You can now return to the instructions on how to [install GRR on GKE](../charts/osdfir-infrastructure/charts/grr/README.md).
 
 ## 4. Cleaning up
 
@@ -129,7 +107,7 @@ You can find more info in the [online documentation](https://cloud.google.com/re
 
 ## License
 
-Copyright &copy; 2024 OSDFIR Infrastructure
+Copyright &copy; 2026 OSDFIR Infrastructure
 
 Licensed under the Apache License, Version 2.0 (the "License");
 you may not use this file except in compliance with the License.

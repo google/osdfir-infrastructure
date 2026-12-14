@@ -1,5 +1,5 @@
 /**
- * Copyright 2024 Google LLC
+ * Copyright 2026 Google LLC
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -20,12 +20,22 @@ variable "project_id" {
 
 variable "region" {
   description = "region"
-  default     = "europe-west1"
+  default     = "us-central1"
 }
 
 variable "zone" {
   description = "zone"
-  default     = "europe-west1-b"
+  default     = "us-central1-a"
+}
+
+variable "grr_namespace" {
+  description = "The GRR Kubernetes Namespace"
+  default     = "grr"
+}
+
+variable "grr_service_account" {
+  description = "The GRR Kubernetes Service Account"
+  default     = "grr-sa"
 }
 
 variable "grr_pool_num_nodes" {
