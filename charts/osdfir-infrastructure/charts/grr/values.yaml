@@ -115,9 +115,9 @@ fleetspeak:
     ## @param fleetspeak.mysqlDb.userName Sets the Fleetspeak DB user name to use.
     ##
     userName: "fleetspeak-user"
-    ## @param fleetspeak.mysqlDb.userPassword Sets the Fleetspeak DB password to use.
+    ## @param fleetspeak.mysqlDb.userPassword Sets the Fleetspeak DB password to use. Auto-generated if left empty.
     ##
-    userPassword: "fleetspeak-password"
+    userPassword: ""
 
   spanner:
     ## @param fleetspeak.spanner.database Sets the Spanner database name for Fleetspeak on Spanner.
@@ -195,9 +195,12 @@ grr:
     ## @param grr.mysqlDb.userName Sets the GRR DB user name to use.
     ##
     userName: "grr-user"
-    ## @param grr.mysqlDb.userPassword Sets the GRR DB user password to use.
+    ## @param grr.mysqlDb.rootPassword Sets the MySQL root password to use. Auto-generated if left empty.
     ##
-    userPassword: "grr-password"
+    rootPassword: ""
+    ## @param grr.mysqlDb.userPassword Sets the GRR DB user password to use. Auto-generated if left empty.
+    ##
+    userPassword: ""
   worker:
     ## @param grr.worker.image Sets the GRR worker container image to use.
     ##
