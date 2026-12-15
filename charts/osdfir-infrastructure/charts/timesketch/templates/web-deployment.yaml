@@ -73,6 +73,7 @@ spec:
             {{- if .Values.opensearch.selfSigned }}
             - mountPath: /etc/opensearch-tls
               name: opensearch-tls
+              readOnly: true
             {{- end }}
             {{- if .Values.config.gcp.vertexServiceAccountSecret }}
             - mountPath: /etc/vertex/vertex-sa.json
@@ -120,6 +121,9 @@ spec:
           secret:
             secretName: {{ .Release.Name }}-opensearch-tls
             defaultMode: 0600
+            items:
+              - key: ca.crt
+                path: ca.crt
         {{- end }}
         {{- if .Values.config.gcp.vertexServiceAccountSecret }}
         - name: vertex-sa

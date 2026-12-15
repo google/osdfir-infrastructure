@@ -69,8 +69,10 @@ spec:
           - /bin/bash
           - -ec
           - |
+            set -o pipefail
             cp -r /usr/share/opensearch/config/opensearch-security/* /tmp/opensearch-security/
             ADMIN_HASH=$(/usr/share/opensearch/plugins/opensearch-security/tools/hash.sh -env OPENSEARCH_INITIAL_ADMIN_PASSWORD | tail -n 1)
+            case "$ADMIN_HASH" in '$2a$'*|'$2b$'*|'$2y$'*) ;; *) echo "ERROR: failed to hash the admin password" >&2; exit 1 ;; esac
             cat <<EOF > /tmp/opensearch-security/internal_users.yml
             ---
             _meta:
@@ -86,6 +88,7 @@ spec:
             EOF
             if [ -n "${OPENSEARCH_DASHBOARDS_PASSWORD:-}" ]; then
               DASH_HASH=$(/usr/share/opensearch/plugins/opensearch-security/tools/hash.sh -env OPENSEARCH_DASHBOARDS_PASSWORD | tail -n 1)
+              case "$DASH_HASH" in '$2a$'*|'$2b$'*|'$2y$'*) ;; *) echo "ERROR: failed to hash the dashboards password" >&2; exit 1 ;; esac
               cat <<EOF >> /tmp/opensearch-security/internal_users.yml
 
             kibanaserver:

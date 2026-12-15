@@ -65,6 +65,7 @@ spec:
             {{- if .Values.opensearch.selfSigned }}
             - mountPath: /etc/opensearch-tls
               name: opensearch-tls
+              readOnly: true
             {{- end }}
           ports:
             - containerPort: 8080
@@ -104,6 +105,9 @@ spec:
           secret:
             secretName: {{ .Release.Name }}-opensearch-tls
             defaultMode: 0600
+            items:
+              - key: ca.crt
+                path: ca.crt
         {{- end }}
       {{- with .Values.worker.nodeSelector }}
       nodeSelector:
