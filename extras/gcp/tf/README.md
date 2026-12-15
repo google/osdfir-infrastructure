@@ -95,7 +95,7 @@ cd $REPO
 
 ## 3. Deploy the GRR application on GKE
 
-You can now return to the instructions on how to [install GRR on GKE](../charts/osdfir-infrastructure/charts/grr/README.md).
+You can now return to the instructions on how to [install GRR on GKE](../../../charts/osdfir-infrastructure/charts/grr/README.md#4-run-grr-on-gke-with-internal-loadbalancer).
 
 ## 4. Cleaning up
 
