@@ -66,6 +66,12 @@ config:
   existingConfigMap: ""
   ## @param config.existingSecret Use an existing secret as the Timesketch secret.
   ## Secret name must follow the naming convention of {{ .Release.Name }}-timesketch-secret
+  ## and contain the keys postgres-user, redis-user, timesketch-secret, timesketch-user,
+  ## opensearch-user, and (if the OpenSearch dashboard is enabled) opensearch-dashboards-user. For example:
+  ## kubectl create secret generic my-release-timesketch-secret \
+  ##   --from-literal=postgres-user=<pw> --from-literal=redis-user=<pw> \
+  ##   --from-literal=timesketch-secret=<key> --from-literal=timesketch-user=<pw> \
+  ##   --from-literal=opensearch-user=<pw> --from-literal=opensearch-dashboards-user=<pw>
   ##
   existingSecret: false
   ## @param.config.logLevel Timesketch log verbosity (e.g. INFO or DEBUG)
