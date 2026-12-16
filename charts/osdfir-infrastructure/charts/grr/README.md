@@ -4,6 +4,15 @@
 
 [Overview of GRR](https://grr-doc.readthedocs.io/)
 
+
+> [!NOTE]
+> Upgrading an existing install:
+>
+> - `selfManagedMysql` installs keep the existing passwords already stored in the `sec-mysql` Secret.
+> - To switch to generated passwords, delete `sec-mysql`, run `helm upgrade`, then restart the MySQL, GRR and Fleetspeak deployments.
+> - The bundled MySQL has no persistent volume, so restarting it recreates the database.
+
+
 Before we get started make sure you clone the repo onto your machine.
 
 ```console
@@ -26,11 +35,6 @@ export REPO=$(pwd)
 >    - Before upgrading, delete the existing Service (adjust `<namespace>` and `<release>` to your install), then run `helm upgrade ...` so Helm recreates it as a headless Service:
 >    - `kubectl -n <namespace> delete svc <release>-grr-fleetspeak-admin`
 
-> [!NOTE]
-> Upgrading an existing install: self-managed MySQL installs keep the passwords already stored in the
-> sec-mysql Secret. To switch to generated passwords, delete sec-mysql, run helm upgrade, then restart
-> the MySQL, GRR and Fleetspeak deployments. The bundled MySQL has no persistent volume, so restarting it
-> recreates the database.
 
 ## 1. Quick Start
 
