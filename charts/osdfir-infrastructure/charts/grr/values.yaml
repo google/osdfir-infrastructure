@@ -7,6 +7,11 @@ global:
   ## @param global.selfManagedMysql Enables a mySQL DB containter to be deployed into the cluster.
   ##
   selfManagedMysql: true
+  ## @param global.gcpSecretManager.enabled Read DB passwords from GCP Secret Manager via the GKE CSI driver.
+  ## Requires the GKE Secret Manager add-on and global.projectId. Only used when selfManagedMysql is false.
+  ##
+  gcpSecretManager:
+    enabled: false
   ## @param global.useResourceRequests Allocates resources to the pods.
   ##
   useResourceRequests: false

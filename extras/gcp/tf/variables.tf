@@ -35,7 +35,7 @@ variable "grr_namespace" {
 
 variable "grr_service_account" {
   description = "The GRR Kubernetes Service Account"
-  default     = "grr-sa"
+  default     = "grr-grr-sa"
 }
 
 variable "grr_pool_num_nodes" {

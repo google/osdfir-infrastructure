@@ -116,7 +116,8 @@ includes this helper renders the same value.
 */}}
 {{- define "grr.mysqlDb.rootPassword" -}}
 {{- if not .Values.grr.mysqlDb.rootPassword -}}
-{{- $_ := set .Values.grr.mysqlDb "rootPassword" (randAlphaNum 24) -}}
+{{- $existing := include "grr.mysqlDb.existingSecretValue" (list . "mysql-password") -}}
+{{- $_ := set .Values.grr.mysqlDb "rootPassword" (default (randAlphaNum 24) $existing) -}}
 {{- end -}}
 {{- .Values.grr.mysqlDb.rootPassword -}}
 {{- end -}}
@@ -125,10 +126,11 @@ includes this helper renders the same value.
 Return the GRR MySQL user password (generated if unset).
 */}}
 {{- define "grr.mysqlDb.userPassword" -}}
-{{- if not .Values.global.selfManagedMysql -}}
+{{- if and (not .Values.global.selfManagedMysql) .Values.global.gcpSecretManager.enabled -}}
 {{- $_ := set .Values.grr.mysqlDb "userPassword" "__GRR_DB_PASSWORD__" -}}
 {{- else if not .Values.grr.mysqlDb.userPassword -}}
-{{- $_ := set .Values.grr.mysqlDb "userPassword" (randAlphaNum 24) -}}
+{{- $existing := include "grr.mysqlDb.existingSecretValue" (list . "grr-password") -}}
+{{- $_ := set .Values.grr.mysqlDb "userPassword" (default (randAlphaNum 24) $existing) -}}
 {{- end -}}
 {{- .Values.grr.mysqlDb.userPassword -}}
 {{- end -}}
@@ -137,10 +139,21 @@ Return the GRR MySQL user password (generated if unset).
 Return the Fleetspeak MySQL user password (generated if unset).
 */}}
 {{- define "fleetspeak.mysqlDb.userPassword" -}}
-{{- if not .Values.global.selfManagedMysql -}}
+{{- if and (not .Values.global.selfManagedMysql) .Values.global.gcpSecretManager.enabled -}}
 {{- $_ := set .Values.fleetspeak.mysqlDb "userPassword" "__FLEETSPEAK_DB_PASSWORD__" -}}
 {{- else if not .Values.fleetspeak.mysqlDb.userPassword -}}
 {{- $_ := set .Values.fleetspeak.mysqlDb "userPassword" (randAlphaNum 24) -}}
+{{- $existing := include "grr.mysqlDb.existingSecretValue" (list . "fleetspeak-password") -}}
+{{- $_ := set .Values.fleetspeak.mysqlDb "userPassword" (default (randAlphaNum 24) $existing) -}}
 {{- end -}}
 {{- .Values.fleetspeak.mysqlDb.userPassword -}}
+{{- end -}}
+
+{{/*
+Return a key from the existing sec-mysql Secret, or "" on first install.
+*/}}
+{{- define "grr.mysqlDb.existingSecretValue" -}}
+{{- $root := index . 0 -}}
+{{- $existing := lookup "v1" "Secret" (default $root.Release.Namespace $root.Values.grr.namespace) "sec-mysql" | default dict -}}
+{{- index ($existing.data | default dict) (index . 1) | default "" | b64dec -}}
 {{- end -}}

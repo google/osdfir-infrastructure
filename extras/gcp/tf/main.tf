@@ -509,4 +509,6 @@ resource "google_secret_manager_secret_iam_member" "db_secret_accessor" {
   secret_id = google_secret_manager_secret.db_secrets[each.key].secret_id
   role      = "roles/secretmanager.secretAccessor"
   member    = each.value.member
+
+  depends_on = [google_container_cluster.osdfir_cluster]
 }
