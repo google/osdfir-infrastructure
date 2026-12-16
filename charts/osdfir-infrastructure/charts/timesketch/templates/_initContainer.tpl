@@ -23,6 +23,13 @@ Worker pod upon startup.
         secretKeyRef:
           name: {{ .Release.Name }}-timesketch-secret
           key: postgres-user
+    {{- if .Values.opensearch.selfSigned }}
+    - name: OPENSEARCH_PASSWORD
+      valueFrom:
+        secretKeyRef:
+          name: {{ .Release.Name }}-timesketch-secret
+          key: opensearch-user
+    {{- end }}
     {{- if .Values.global.yeti.apiKeySecret }}
     - name: YETI_API_KEY
       valueFrom:
