@@ -30,7 +30,8 @@ spec:
         - name: redis
           image: "{{ .Values.redis.image.repository }}:{{ .Values.redis.image.tag }}"
           imagePullPolicy: IfNotPresent
-          command: ["redis-server" , "--appendonly yes"]
+          command: ["redis-server"]
+          args: ["--appendonly", "yes", "--requirepass", "$(REDIS_PASSWORD)"]
           securityContext:
             allowPrivilegeEscalation: false
             capabilities:
@@ -47,12 +48,8 @@ spec:
             - name: REDIS_PASSWORD
               valueFrom:
                 secretKeyRef:
-                  name: {{ .Release.Name }}-timesketch-secret 
+                  name: {{ .Release.Name }}-timesketch-secret
                   key: redis-user
-            - name: REDIS_REPLICATION_MODE
-              value: "master"
-            - name: ALLOW_EMPTY_PASSWORD
-              value: "no"
           volumeMounts:
             - mountPath: /data
               name: data

@@ -9,7 +9,21 @@ spec:
   egress:
   - {}
   ingress:
-  - ports:
+  - from:
+    - podSelector:
+        matchLabels:
+          {{- include "openrelik.selectorLabels" . | nindent 10 }}
+        matchExpressions:
+        - key: app.kubernetes.io/component
+          operator: In
+          values: ["api", "mediator", "metrics", "gcp", "flower"]
+    # worker-deployment.yaml only sets app.kubernetes.io/name and component
+    # (and Deployment selectors are immutable on existing clusters).
+    - podSelector:
+        matchLabels:
+          app.kubernetes.io/name: openrelik
+          app.kubernetes.io/component: worker
+    ports:
     - port: 6379
       protocol: TCP
   podSelector:
