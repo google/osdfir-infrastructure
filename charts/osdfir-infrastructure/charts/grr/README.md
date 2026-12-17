@@ -260,6 +260,7 @@ helm install grr \
   "$REPO/charts/osdfir-infrastructure/charts/grr" \
   --set global.projectId="$PROJECT_ID" \
   --set global.selfManagedMysql=false \
+  --set global.gcpSecretManager.enabled=true \
   --set grr.namespace="grr" \
   --set grr.admin.apiDefaultRouter=ApiCallRouterWithoutChecks \
   --set grr.mysqlDb.address="$MYSQL_DB_ADDRESS" \
