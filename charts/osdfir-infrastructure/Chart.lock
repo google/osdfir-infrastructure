@@ -1,18 +1,18 @@
 dependencies:
 - name: timesketch
   repository: file://charts/timesketch
-  version: 2.6.0
+  version: 2.6.1
 - name: yeti
   repository: file://charts/yeti
   version: 2.9.1
 - name: openrelik
   repository: file://charts/openrelik
-  version: 2.5.1
+  version: 2.5.2
 - name: grr
   repository: file://charts/grr
   version: 2.5.2
 - name: hashr
   repository: file://charts/hashr
   version: 2.0.1
-digest: sha256:2961a09948a56523b7ebeaf79aaaaec2863892789fefdbb80988c13d9fa7cd3b
-generated: "2026-12-17T09:10:30.944446577Z"
+digest: sha256:803a5fe6fdb3d96dfe2487d961d2f75354f4c925f203982dff42e97ab2f7ef46
+generated: "2026-12-17T16:52:02.724540229Z"

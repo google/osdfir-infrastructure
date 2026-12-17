@@ -364,6 +364,8 @@ workers:
 config:
   ## @param config.existingSecret Use an existing secret as the OpenRelik secret.
   ## Secret name must follow the naming convention of {{ .Release.Name }}-openrelik-secret
+  ## and contain the keys openrelik-user, postgres-user, postgres-url, redis-user, and
+  ## redis-url (with redis-url using the same password as redis-user).
   ##
   existingSecret: false
   ## @param config.imagePullPolicy Image pull policy for OpenRelik Pods

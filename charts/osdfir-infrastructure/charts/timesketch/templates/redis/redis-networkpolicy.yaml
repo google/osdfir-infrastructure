@@ -9,7 +9,15 @@ spec:
   egress:
   - {}
   ingress:
-  - ports:
+  - from:
+    - podSelector:
+        matchLabels:
+          {{- include "timesketch.selectorLabels" . | nindent 10 }}
+        matchExpressions:
+        - key: app.kubernetes.io/component
+          operator: In
+          values: ["frontend", "frontend-v3", "worker", "flower"]
+    ports:
     - port: 6379
       protocol: TCP
   podSelector:
