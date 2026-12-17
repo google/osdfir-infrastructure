@@ -25,6 +25,14 @@ spec:
           env:
             - name: OPENSEARCH_HOSTS
               value: '["https://{{ .Release.Name }}-opensearch-cluster:9200"]'
+            - name: OPENSEARCH_USERNAME
+              value: "kibanaserver"
+            - name: OPENSEARCH_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Release.Name }}-timesketch-secret
+                  key: opensearch-dashboards-user
+                  optional: true
             {{- if .Values.opensearch.dashboard.ingress }}
             - name: SERVER_BASEPATH
               value: "/opensearch"
