@@ -46,7 +46,16 @@ spec:
           cp /stage/fleetspeak-server/server.*.config /etc/fleetspeak-server/
           sed -i s/FLEETSPEAK_FRONTEND_IP/$POD_IP/g /etc/fleetspeak-server/server.components.config
           cat /stage/fleetspeak-database.config >> /etc/fleetspeak-server/server.components.config
+          {{- if and (not .Values.global.selfManagedMysql) .Values.global.gcpSecretManager.enabled }}
+          PASS=$(tr -d '\r\n' < /mnt/secrets/fleetspeak-password)
+          sed -i "s|__FLEETSPEAK_DB_PASSWORD__|${PASS}|g" /etc/fleetspeak-server/server.components.config
+          {{- end }}
         volumeMounts:
+        {{- if and (not .Values.global.selfManagedMysql) .Values.global.gcpSecretManager.enabled }}
+        - name: gcp-secrets
+          mountPath: /mnt/secrets
+          readOnly: true
+        {{- end }}
         - name: fleetspeak-config-volume
           mountPath: /etc/fleetspeak-server
         - name: fleetspeak-frontend-components
@@ -148,8 +157,17 @@ spec:
         - name: fleetspeak-config-volume
           mountPath: /etc/fleetspeak-server
       volumes:
+      {{- if and (not .Values.global.selfManagedMysql) .Values.global.gcpSecretManager.enabled }}
+      - name: gcp-secrets
+        csi:
+          driver: secrets-store-gke.csi.k8s.io
+          readOnly: true
+          volumeAttributes:
+            secretProviderClass: osdfir-db-secrets
+      {{- end }}
       - name: fleetspeak-config-volume
         emptyDir:
+          medium: Memory
           sizeLimit: 5Mi
       - name: fleetspeak-frontend-components
         secret:

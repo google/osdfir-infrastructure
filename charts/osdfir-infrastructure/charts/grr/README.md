@@ -4,6 +4,15 @@
 
 [Overview of GRR](https://grr-doc.readthedocs.io/)
 
+
+> [!NOTE]
+> Upgrading an existing install:
+>
+> - `selfManagedMysql` installs keep the existing passwords already stored in the `sec-mysql` Secret.
+> - To switch to generated passwords, delete `sec-mysql`, run `helm upgrade`, then restart the MySQL, GRR and Fleetspeak deployments.
+> - The bundled MySQL has no persistent volume, so restarting it recreates the database.
+
+
 Before we get started make sure you clone the repo onto your machine.
 
 ```console
@@ -25,6 +34,7 @@ export REPO=$(pwd)
 >
 >    - Before upgrading, delete the existing Service (adjust `<namespace>` and `<release>` to your install), then run `helm upgrade ...` so Helm recreates it as a headless Service:
 >    - `kubectl -n <namespace> delete svc <release>-grr-fleetspeak-admin`
+
 
 ## 1. Quick Start
 
@@ -230,3 +240,62 @@ kubectl port-forward service/grr-grr-admin 8000:8000
 ```
 
 You can now point your browser to [http://localhost:8000](http://localhost:8000) to access the GRR Admin UI and run some test Flows.
+
+## 4. Run GRR on GKE with Internal Loadbalancer
+
+Running GRR on the [Google Kubernetes Engine](https://cloud.google.com/kubernetes-engine) (GKE) requires that you configure the cluster and the auxiliary infrastructure first.
+
+You can do that by following the instructions in this [README.md](../../../../extras/gcp/tf/README.md).
+
+Once you executed those documented steps you can return here and apply the helm chart following the instructions below.
+
+> [!NOTE]
+> The environment variables refered to below are set by `terraform` at [the end of the infrastructure provisioning process](../../../../extras/gcp/tf/README.md#22-capture-environment-variables-for-later-use).
+
+```console
+export REPO=$(pwd)
+
+# Use ApiCallRouterWithoutChecks for testing only; remove otherwise.
+helm install grr \
+  "$REPO/charts/osdfir-infrastructure/charts/grr" \
+  --set global.projectId="$PROJECT_ID" \
+  --set global.selfManagedMysql=false \
+  --set global.gcpSecretManager.enabled=true \
+  --set grr.namespace="grr" \
+  --set grr.admin.apiDefaultRouter=ApiCallRouterWithoutChecks \
+  --set grr.mysqlDb.address="$MYSQL_DB_ADDRESS" \
+  --set clientBuilder.address="$FLEETSPEAK_FRONTEND" \
+  --set-string clientBuilder.port=30443 \
+  --set fleetspeak.mysqlDb.address="$MYSQL_DB_ADDRESS" \
+  --set fleetspeak.frontend.expose="internal" \
+  --set fleetspeak.frontend.address="$FLEETSPEAK_FRONTEND"  \
+  --set clientBuilder.kanikoInsecure=true
+
+# Wait for all pods to be in the 'running' state and the client builder job to complete
+kubectl get job -n grr
+# The output should look similar to the below:
+# NAME                     STATUS     COMPLETIONS   DURATION   AGE
+# grr-grr-client-builder   Complete   1/1           9m55s      11m
+kubectl wait --for=condition=complete job --all --timeout=900s -n grr
+# The output should look similar to the below:
+# job.batch/grr-grr-client-builder condition met
+
+# Port forward the GRR Admin UI
+kubectl port-forward service/grr-grr-admin 8000:8000 -n grr
+```
+
+## License
+
+Copyright &copy; 2026 OSDFIR Infrastructure
+
+Licensed under the Apache License, Version 2.0 (the "License");
+you may not use this file except in compliance with the License.
+You may obtain a copy of the License at
+
+<http://www.apache.org/licenses/LICENSE-2.0>
+
+Unless required by applicable law or agreed to in writing, software
+distributed under the License is distributed on an "AS IS" BASIS,
+WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+See the License for the specific language governing permissions and
+limitations under the License.

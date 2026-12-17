@@ -1,5 +1,5 @@
 /**
- * Copyright 2024 Google LLC
+ * Copyright 2026 Google LLC
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -14,13 +14,26 @@
  * limitations under the License.
  */
 locals {
-  hostname   = "${replace(google_compute_global_address.external_address.address, ".", "-")}.nip.io"
-  subdomains = ["fleetspeak.${local.hostname}"]
-  certname   = "cert-${replace(google_compute_global_address.external_address.address, ".", "")}"
-  domains    = concat([local.hostname], local.subdomains)
+  # Direct WIF principal — no GSA or iam.gke.io/gcp-service-account annotation needed.
+  grr_wif_principal = "principal://iam.googleapis.com/projects/${data.google_project.project.number}/locations/global/workloadIdentityPools/${var.project_id}.svc.id.goog/subject/ns/${var.grr_namespace}/sa/${var.grr_service_account}"
+
+  # Map each secret to its generated password and authorized WIF principal(s).
+  # If Fleetspeak is later split onto its own KSA (e.g., ns/grr/sa/fleetspeak-sa),
+  # update the fleetspeak entry's member independently for per-secret least privilege.
+  osdfir_db_secrets = {
+    "osdfir-grr-db-password" = {
+      value  = random_password.grr_db_password.result
+      member = local.grr_wif_principal
+    }
+    "osdfir-fleetspeak-db-password" = {
+      value  = random_password.fleetspeak_db_password.result
+      member = local.grr_wif_principal
+    }
+  }
 }
 
 data "google_project" "project" {
+  project_id  = var.project_id
 }
 
 ##########################################################################
@@ -75,6 +88,13 @@ resource "google_project_service" "pubsub" {
   disable_dependent_services = false
 }
 
+resource "google_project_service" "secretmanager" {
+  project = var.project_id
+  service = "secretmanager.googleapis.com"
+
+  disable_dependent_services = false
+}
+
 resource "google_project_service" "servicenetworking" {
   project = var.project_id
   service = "servicenetworking.googleapis.com"
@@ -118,102 +138,23 @@ resource "google_storage_bucket" "grr_blobstore" {
 resource "google_storage_bucket_iam_member" "grr_blobstore_admin" {
   bucket = google_storage_bucket.grr_blobstore.name
   role   = "roles/storage.admin"
-  member = "principal://iam.googleapis.com/projects/${data.google_project.project.number}/locations/global/workloadIdentityPools/${var.project_id}.svc.id.goog/subject/ns/grr/sa/grr-sa"
+  member = local.grr_wif_principal
   depends_on = [
     google_container_cluster.osdfir_cluster
   ]
 }
 
 ##########################################################################
-# Set up the external L7 load balancer
-##########################################################################
-resource "google_compute_global_address" "external_address" {
-  name         = var.address_name
-  project      = var.project_id
-  address_type = "EXTERNAL"
-}
-
-resource "google_compute_managed_ssl_certificate" "fleetspeak_cert" {
-  project = var.project_id
-  name    = local.certname
-  managed {
-    domains = local.domains
-  }
-}
-
-data "google_compute_ssl_certificate" "fleetspeak_cert_loadbalancer" {
-  name = google_compute_managed_ssl_certificate.fleetspeak_cert.name
-}
-
-resource "google_network_security_server_tls_policy" "mtls_server_policy" {
-  provider               = google-beta
-  name                   = "mtls-server-policy"
-  description            = "TLS policy enforcing mTLS"
-  location               = "global"
-  allow_open             = "false"
-  mtls_policy {
-    client_validation_mode = "ALLOW_INVALID_OR_MISSING_CLIENT_CERT"
-  }
-}
-
-resource "google_compute_global_forwarding_rule" "l7_xlb_forwarding_rule" {
-  name                  = "l7-xlb-forwarding-rule"
-  provider              = google-beta
-  ip_protocol           = "TCP"
-  load_balancing_scheme = "EXTERNAL"
-  port_range            = "443"
-  target                = google_compute_target_https_proxy.l7_xlb_https_proxy.id
-  ip_address            = google_compute_global_address.external_address.id
-}
-
-resource "google_compute_target_https_proxy" "l7_xlb_https_proxy" {
-  name              = "l7-xlb-target-proxy"
-  provider          = google-beta
-  url_map           = google_compute_url_map.l7_xlb_url_map.id
-  ssl_certificates  = [google_compute_managed_ssl_certificate.fleetspeak_cert.id]
-  server_tls_policy = google_network_security_server_tls_policy.mtls_server_policy.id
-}
-
-resource "google_compute_url_map" "l7_xlb_url_map" {
-  name            = "l7-xlb-url-map"
-  provider        = google-beta
-  default_service = google_compute_backend_service.l7_xlb_backend_service.id
-}
-
-resource "google_compute_backend_service" "l7_xlb_backend_service" {
-  name                    = "l7-xlb-backend-service"
-  provider                = google-beta
-  protocol                = "HTTPS"
-  port_name               = "fleetspeak-port"
-  load_balancing_scheme   = "EXTERNAL"
-  timeout_sec             = 800 # avoid timeouts interupting long running connection
-  custom_request_headers  = ["X-Client-Cert-Hash:{client_cert_sha256_fingerprint}"]
-  health_checks           = [google_compute_health_check.l7_xlb_hc.id]
-
-  # Ignore changes to the instance backend
-  lifecycle {
-    ignore_changes = [backend]
-  }
-}
-
-resource "google_compute_health_check" "l7_xlb_hc" {
-  name     = "l7-xlb-hc"
-  provider = google-beta
-  http_health_check {
-    request_path = "/"
-    port         = "8080"
-  }
-}
-
-##########################################################################
 # Set up the VPC and subnet
 ##########################################################################
 resource "google_compute_network" "vpc" {
+  project                 = var.project_id
   name                    = "gke-vpc"
   auto_create_subnetworks = "false"
 }
 
 resource "google_compute_subnetwork" "subnet" {
+  project       = var.project_id
   name          = "gke-subnet"
   ip_cidr_range = "10.0.0.0/16"
   region        = var.region
@@ -230,6 +171,7 @@ resource "google_compute_subnetwork" "subnet" {
 
 # allow access from health check ranges
 resource "google_compute_firewall" "allow_l7_xlb_fw_hc" {
+  project       = var.project_id
   name          = "allow-l7-xlb-fw-hc"
   direction     = "INGRESS"
   network       = google_compute_network.vpc.id
@@ -242,6 +184,7 @@ resource "google_compute_firewall" "allow_l7_xlb_fw_hc" {
 
 # allow ssh ingress from iap
 resource "google_compute_firewall" "allow_ssh_ingress_from_iap" {
+  project       = var.project_id
   name          = "allow-ssh-ingress-from-iap"
   direction     = "INGRESS"
   network       = google_compute_network.vpc.id
@@ -253,9 +196,49 @@ resource "google_compute_firewall" "allow_ssh_ingress_from_iap" {
 }
 
 ##########################################################################
+# Set up the Internal Address for the Fleetspeak Frontend
+##########################################################################
+resource "google_compute_address" "fleetspeak_frontend_internal" {
+  project      = var.project_id
+  name         = "fleetspeak-frontend-internal"
+  subnetwork   = google_compute_subnetwork.subnet.id
+  address_type = "INTERNAL"
+  region       = var.region
+}
+
+##########################################################################
+# Set up the Cloud NAT
+##########################################################################
+resource "google_compute_router" "router" {
+  project = var.project_id
+  name    = "my-router"
+  region  = google_compute_subnetwork.subnet.region
+  network = google_compute_network.vpc.id
+
+  bgp {
+    asn = 64514
+  }
+}
+
+resource "google_compute_router_nat" "nat" {
+  project                            = var.project_id
+  name                               = "my-router-nat"
+  router                             = google_compute_router.router.name
+  region                             = google_compute_router.router.region
+  nat_ip_allocate_option             = "AUTO_ONLY"
+  source_subnetwork_ip_ranges_to_nat = "ALL_SUBNETWORKS_ALL_IP_RANGES"
+
+  log_config {
+    enable = true
+    filter = "ERRORS_ONLY"
+  }
+}
+
+##########################################################################
 # Set up the Artifact Registry 
 ##########################################################################
 resource "google_artifact_registry_repository" "artifact_registry" {
+  project       = var.project_id
   location      = var.region
   repository_id = "artifact-registry"
   description   = "docker repository"
@@ -263,10 +246,11 @@ resource "google_artifact_registry_repository" "artifact_registry" {
 }
 
 resource "google_artifact_registry_repository_iam_member" "grr_artifact_writer" {
-  location = google_artifact_registry_repository.artifact_registry.location
+  project    = var.project_id
+  location   = google_artifact_registry_repository.artifact_registry.location
   repository = google_artifact_registry_repository.artifact_registry.name
-  role = "roles/artifactregistry.writer"
-  member      = "principal://iam.googleapis.com/projects/${data.google_project.project.number}/locations/global/workloadIdentityPools/${var.project_id}.svc.id.goog/subject/ns/grr/sa/grr-sa"
+  role       = "roles/artifactregistry.writer"
+  member     = local.grr_wif_principal
   depends_on = [
     google_container_cluster.osdfir_cluster
   ]
@@ -276,19 +260,15 @@ resource "google_artifact_registry_repository_iam_member" "grr_artifact_writer" 
 # Set up the GKE cluster
 ##########################################################################
 data "google_container_engine_versions" "gke_version" {
-  location = var.region
-  version_prefix = "1.28."
+  project        = var.project_id
+  location       = var.region
+  version_prefix = "1.37."
 }
 
 resource "google_container_cluster" "osdfir_cluster" {
+  project  = var.project_id
   name     = "osdfir-cluster"
   location = var.zone
-
-  # We can't create a cluster with no node pool defined, but we want to only use
-  # separately managed node pools. So we create the smallest possible default
-  # node pool and immediately delete it.
-  remove_default_node_pool = true
-  initial_node_count       = 1
 
   network    = google_compute_network.vpc.id
   subnetwork = google_compute_subnetwork.subnet.id
@@ -302,7 +282,27 @@ resource "google_container_cluster" "osdfir_cluster" {
     workload_pool = "${var.project_id}.svc.id.goog"
   }
 
+  secret_manager_config {
+    enabled = true
+  }
+
   datapath_provider = "ADVANCED_DATAPATH"
+
+  private_cluster_config {
+    enable_private_nodes = true
+  }
+
+  addons_config {
+    http_load_balancing {
+      disabled = false
+    }
+  }
+
+  gateway_api_config {
+    channel = "CHANNEL_STANDARD"
+  }
+
+  enable_shielded_nodes = true
 
   monitoring_config {
     managed_prometheus {
@@ -313,11 +313,14 @@ resource "google_container_cluster" "osdfir_cluster" {
       enable_metrics = true
       enable_relay   = true
     }
-  } 
+  }
+
+  deletion_protection = false
 }
 
 # Node Pool for GRR / Fleetspeak server nodes
 resource "google_container_node_pool" "grr-node-pool" {
+  project    = var.project_id
   name       = "grr-node-pool"
   location   = var.zone
   cluster    = google_container_cluster.osdfir_cluster.name
@@ -337,11 +340,14 @@ resource "google_container_node_pool" "grr-node-pool" {
       nodepool = var.nodepool
     }
 
-    # preemptible  = true
     machine_type = var.nodepool_machine_type
     tags         = ["grr-pool-node", "allow-health-check"]
     metadata = {
       disable-legacy-endpoints = "true"
+    }
+
+    shielded_instance_config {
+      enable_secure_boot = true
     }
   }
 }
@@ -350,7 +356,8 @@ resource "google_container_node_pool" "grr-node-pool" {
 # Set up the PubSub Topic and Subscriber for GRR Fleetspeak Service 
 ##########################################################################
 resource "google_pubsub_topic" "grr_fleetspeak_service_topic" {
-  name = "grr-fleetspeak-service-topic"
+  project = var.project_id
+  name    = "grr-fleetspeak-service-topic"
 
   message_storage_policy {
     allowed_persistence_regions = [
@@ -360,24 +367,27 @@ resource "google_pubsub_topic" "grr_fleetspeak_service_topic" {
 }
 
 resource "google_pubsub_subscription" "grr_fleetspeak_service_subscription" {
-  name  = "grr-fleetspeak-service-subscription"
-  topic = google_pubsub_topic.grr_fleetspeak_service_topic.id
+  project = var.project_id
+  name    = "grr-fleetspeak-service-subscription"
+  topic   = google_pubsub_topic.grr_fleetspeak_service_topic.id
 }
 
 resource "google_pubsub_topic_iam_member" "grr_fleetspeak_topic" {
-  topic  = google_pubsub_topic.grr_fleetspeak_service_topic.name
-  role   = "roles/pubsub.publisher"
-  member = "principal://iam.googleapis.com/projects/${data.google_project.project.number}/locations/global/workloadIdentityPools/${var.project_id}.svc.id.goog/subject/ns/grr/sa/grr-sa"
+  project    = var.project_id
+  topic      = google_pubsub_topic.grr_fleetspeak_service_topic.name
+  role       = "roles/pubsub.publisher"
+  member     = local.grr_wif_principal
   depends_on = [
     google_container_cluster.osdfir_cluster
   ]
 }
 
 resource "google_pubsub_subscription_iam_member" "grr_fleetspeak_subscriber" {
+  project      = var.project_id
   subscription = google_pubsub_subscription.grr_fleetspeak_service_subscription.name
   role         = "roles/pubsub.subscriber"
-  member      = "principal://iam.googleapis.com/projects/${data.google_project.project.number}/locations/global/workloadIdentityPools/${var.project_id}.svc.id.goog/subject/ns/grr/sa/grr-sa"
-  depends_on = [
+  member       = local.grr_wif_principal
+  depends_on   = [
     google_container_cluster.osdfir_cluster
   ]
 }
@@ -387,6 +397,7 @@ resource "google_pubsub_subscription_iam_member" "grr_fleetspeak_subscriber" {
 ##########################################################################
 resource "google_compute_global_address" "private_ip_address" {
   provider = google-beta
+  project  = var.project_id
 
   name          = "private-ip-address"
   purpose       = "VPC_PEERING"
@@ -409,6 +420,7 @@ resource "random_id" "db_name_suffix" {
 
 resource "google_sql_database_instance" "instance" {
   provider = google-beta
+  project  = var.project_id
 
   name             = "grr-fleetspeak-db"
   region           = var.region
@@ -431,25 +443,72 @@ resource "google_sql_database_instance" "instance" {
 }
 
 resource "google_sql_database" "grr_database" {
+  project  = var.project_id
   name     = "grr"
   instance = google_sql_database_instance.instance.name
 }
 
 resource "google_sql_database" "fleetspeak_database" {
+  project  = var.project_id
   name     = "fleetspeak"
   instance = google_sql_database_instance.instance.name
 }
 
+resource "random_password" "grr_db_password" {
+  length  = 24
+  special = false
+}
+
+resource "random_password" "fleetspeak_db_password" {
+  length  = 24
+  special = false
+}
+
 resource "google_sql_user" "grr_user" {
+  project  = var.project_id
   name     = "grr-user"
   instance = google_sql_database_instance.instance.name
   host     = "%"
-  password = "grr-password"
+  password = random_password.grr_db_password.result
 }
 
 resource "google_sql_user" "fleetspeak_user" {
+  project  = var.project_id
   name     = "fleetspeak-user"
   instance = google_sql_database_instance.instance.name
   host     = "%"
-  password = "fleetspeak-password"
+  password = random_password.fleetspeak_db_password.result
+}
+
+##########################################################################
+# Set up the Secrets Management
+##########################################################################
+resource "google_secret_manager_secret" "db_secrets" {
+  for_each  = local.osdfir_db_secrets
+  project   = var.project_id
+  secret_id = each.key
+
+  replication {
+    # Note: If pinning hashicorp/google < 5.0, replace `auto {}` with `automatic = true`.
+    auto {}
+  }
+
+  depends_on = [google_project_service.secretmanager]
+}
+
+resource "google_secret_manager_secret_version" "db_secrets" {
+  for_each    = local.osdfir_db_secrets
+  secret      = google_secret_manager_secret.db_secrets[each.key].id
+  secret_data = each.value.value
+}
+
+# Secret-scoped least-privilege IAM binding (never project-wide).
+resource "google_secret_manager_secret_iam_member" "db_secret_accessor" {
+  for_each  = local.osdfir_db_secrets
+  project   = var.project_id
+  secret_id = google_secret_manager_secret.db_secrets[each.key].secret_id
+  role      = "roles/secretmanager.secretAccessor"
+  member    = each.value.member
+
+  depends_on = [google_container_cluster.osdfir_cluster]
 }
